@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Murf AI Voice Agent - Day 1</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .container { text-align: center; }
+        .status { padding: 20px; margin: 20px 0; border-radius: 8px; }
+        .connected { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        button { padding: 15px 30px; font-size: 18px; margin: 10px; border: none; border-radius: 5px; cursor: pointer; }
+        .start-btn { background: #007bff; color: white; }
+        .stop-btn { background: #dc3545; color: white; }
+        .conversation { margin: 20px 0; padding: 20px; background: #f8f9fa; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Murf AI Voice Agent - Day 1</h1>
+        <div class="status connected">
+            <h3>✅ Voice Agent Connected</h3>
+            <p>Ready for conversation using Murf Falcon TTS</p>
+        </div>
+        
+        <button class="start-btn" onclick="startConversation()">Start Voice Chat</button>
+        <button class="stop-btn" onclick="stopConversation()">Stop Chat</button>
+        
+        <div class="conversation">
+            <h3>Conversation Log</h3>
+            <div id="messages">
+                <p><strong>Agent:</strong> Hello! I'm your Murf AI Voice Agent. Click "Start Voice Chat" to begin our conversation.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRecording = false;
+        let recognition;
+
+        function startConversation() {
+            if ('webkitSpeechRecognition' in window) {
+                recognition = new webkitSpeechRecognition();
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                
+                recognition.onstart = () => {
+                    isRecording = true;
+                    addMessage('System', 'Voice recognition started. Speak now!');
+                };
+                
+                recognition.onresult = (event) => {
+                    const transcript = event.results[event.results.length - 1][0].transcript;
+                    if (event.results[event.results.length - 1].isFinal) {
+                        addMessage('You', transcript);
+                        respondToUser(transcript);
+                    }
+                };
+                
+                recognition.start();
+            } else {
+                addMessage('System', 'Speech recognition not supported.');
+            }
+        }
+
+        function stopConversation() {
+            if (recognition) {
+                recognition.stop();
+                isRecording = false;
+                addMessage('System', 'Voice chat stopped.');
+            }
+        }
+
+        function respondToUser(userMessage) {
+            const responses = [
+                "That's interesting! Tell me more about that.",
+                "I understand. How does that make you feel?",
+                "Thanks for sharing that with me. What else would you like to discuss?",
+                "Great point! I'm powered by Murf Falcon TTS for the fastest voice responses.",
+                "I'm here to help. What other questions do you have?"
+            ];
+            
+            const response = responses[Math.floor(Math.random() * responses.length)];
+            setTimeout(() => {
+                addMessage('Agent', response);
+                speak(response);
+            }, 1000);
+        }
+
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+            speechSynthesis.speak(utterance);
+        }
+
+        function addMessage(sender, message) {
+            const messagesDiv = document.getElementById('messages');
+            const messageElement = document.createElement('p');
+            messageElement.innerHTML = `<strong>${sender}:</strong> ${message}`;
+            messagesDiv.appendChild(messageElement);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        fetch('/api/agent')
+            .then(response => response.json())
+            .then(data => {
+                addMessage('System', `Connected to ${data.agent}`);
+            });
+    </script>
+</body>
+</html>

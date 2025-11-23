@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Starbucks Barista</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #00704a; color: white; }
+        .header { background: white; color: #00704a; padding: 20px; border-radius: 10px; text-align: center; }
+        .controls { text-align: center; margin: 20px 0; }
+        button { padding: 15px 30px; font-size: 18px; margin: 10px; border: none; border-radius: 25px; cursor: pointer; }
+        .start { background: #00a862; color: white; }
+        .stop { background: #d4282d; color: white; }
+        .order-box { background: rgba(255,255,255,0.9); color: #00704a; padding: 20px; border-radius: 10px; margin: 20px 0; }
+        .messages { background: rgba(255,255,255,0.1); padding: 20px; border-radius: 10px; height: 300px; overflow-y: auto; }
+        .cup-container { text-align: center; margin: 20px 0; }
+        .cup { width: 80px; height: 100px; border: 3px solid #8B4513; border-radius: 0 0 40px 40px; margin: 0 auto; position: relative; background: white; overflow: hidden; }
+        .coffee-fill { width: 100%; background: #8B4513; position: absolute; bottom: 0; transition: height 0.5s ease; }
+        .step1 { height: 20%; }
+        .step2 { height: 40%; }
+        .step3 { height: 60%; }
+        .step4 { height: 80%; }
+        .step5 { height: 100%; }
+        .whipped-cream { width: 60px; height: 15px; background: #FFF8DC; border-radius: 50%; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); display: none; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>☕ Starbucks Barista</h1>
+        <p>Voice-powered coffee ordering</p>
+    </div>
+    
+    <div class="controls">
+        <button class="start" onclick="startOrder()">🎤 Start Order</button>
+        <button class="stop" onclick="stopOrder()">⏹️ Stop</button>
+    </div>
+    
+    <div class="order-box">
+        <h3>Current Order</h3>
+        <p><strong>Drink:</strong> <span id="drink">-</span></p>
+        <p><strong>Size:</strong> <span id="size">-</span></p>
+        <p><strong>Milk:</strong> <span id="milk">-</span></p>
+        <p><strong>Extras:</strong> <span id="extras">-</span></p>
+        <p><strong>Name:</strong> <span id="name">-</span></p>
+        
+        <div class="cup-container">
+            <div class="cup" id="cup">
+                <div class="coffee-fill" id="coffeeFill"></div>
+                <div class="whipped-cream" id="whippedCream"></div>
+            </div>
+            <p><strong>Order Progress</strong></p>
+        </div>
+    </div>
+    
+    <div class="messages">
+        <div id="chat">
+            <p><strong>Barista:</strong> Hi! Welcome to Starbucks. What can I get for you today?</p>
+        </div>
+    </div>
+
+    <script>
+        let recognition;
+        let isListening = false;
+        let order = { drinkType: "", size: "", milk: "", extras: [], name: "" };
+
+        function startOrder() {
+            addMessage('System', 'Starting voice recognition...');
+            
+            if (!('webkitSpeechRecognition' in window)) {
+                addMessage('System', 'Please use Chrome browser for voice recognition');
+                return;
+            }
+
+            // Stop any existing recognition
+            if (recognition) {
+                recognition.stop();
+            }
+
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;  // Changed to false to prevent crashes
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            
+            recognition.onstart = () => {
+                isListening = true;
+                addMessage('System', '🎤 Listening... Say "I want a latte"');
+            };
+            
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript.toLowerCase();
+                addMessage('You', transcript);
+                processOrder(transcript);
+            };
+            
+            recognition.onend = () => {
+                isListening = false;
+                // Auto-restart if order is not complete
+                if (!isOrderComplete()) {
+                    setTimeout(() => {
+                        if (!isListening) {
+                            recognition.start();
+                        }
+                    }, 2000);
+                }
+            };
+            
+            recognition.onerror = (event) => {
+                addMessage('System', 'Error: ' + event.error + ' - Restarting...');
+                setTimeout(() => {
+                    if (!isOrderComplete()) {
+                        recognition.start();
+                    }
+                }, 2000);
+            };
+            
+            recognition.start();
+        }
+
+        function isOrderComplete() {
+            return order.drinkType && order.size && order.milk && order.extras.length > 0 && order.name;
+        }
+
+        function stopOrder() {
+            if (recognition) {
+                recognition.stop();
+                isListening = false;
+                addMessage('System', 'Stopped listening');
+            }
+        }
+
+        function processOrder(input) {
+            // Step 1: Drink type
+            if (!order.drinkType) {
+                if (input.includes('latte') || input.includes('coffee')) {
+                    order.drinkType = input.includes('latte') ? 'Latte' : 'Coffee';
+                    updateDisplay();
+                    updateCup(1);
+                    respond("Great! What size would you like - tall, grande, or venti?");
+                    return;
+                }
+            }
+            
+            // Step 2: Size
+            if (order.drinkType && !order.size) {
+                if (input.includes('tall') || input.includes('small')) order.size = 'Tall';
+                else if (input.includes('grande') || input.includes('medium')) order.size = 'Grande';
+                else if (input.includes('venti') || input.includes('large')) order.size = 'Venti';
+                
+                if (order.size) {
+                    updateDisplay();
+                    updateCup(2);
+                    respond("Perfect! What milk - oat, almond, soy, or regular?");
+                    return;
+                }
+            }
+            
+            // Step 3: Milk
+            if (order.size && !order.milk) {
+                if (input.includes('oat')) order.milk = 'Oat Milk';
+                else if (input.includes('almond')) order.milk = 'Almond Milk';
+                else if (input.includes('soy')) order.milk = 'Soy Milk';
+                else order.milk = 'Regular Milk';
+                
+                updateDisplay();
+                updateCup(3);
+                respond("Excellent! Any extras like whipped cream or extra shot?");
+                return;
+            }
+            
+            // Step 4: Extras
+            if (order.milk && order.extras.length === 0) {
+                if (input.includes('whipped')) order.extras.push('Whipped Cream');
+                if (input.includes('extra shot')) order.extras.push('Extra Shot');
+                if (input.includes('none') || input.includes('nothing')) order.extras = ['None'];
+                if (order.extras.length === 0) order.extras = ['None'];
+                
+                updateDisplay();
+                updateCup(4);
+                respond("Great! What's the name for the order?");
+                return;
+            }
+            
+            // Step 5: Name
+            if (order.extras.length > 0 && !order.name) {
+                const words = input.split(' ');
+                for (let word of words) {
+                    if (word.length > 2 && !['the', 'name', 'is', 'my'].includes(word)) {
+                        order.name = word.charAt(0).toUpperCase() + word.slice(1);
+                        break;
+                    }
+                }
+                if (!order.name) order.name = 'Customer';
+                
+                updateDisplay();
+                updateCup(5);
+                completeOrder();
+                return;
+            }
+            
+            respond("I didn't catch that. Could you repeat?");
+        }
+
+        function updateCup(step) {
+            const coffeeFill = document.getElementById('coffeeFill');
+            const whippedCream = document.getElementById('whippedCream');
+            
+            coffeeFill.className = `coffee-fill step${step}`;
+            
+            if (step >= 4 && order.extras.includes('Whipped Cream')) {
+                whippedCream.style.display = 'block';
+            }
+        }
+
+        function completeOrder() {
+            // Stop recognition when order is complete
+            if (recognition) {
+                recognition.stop();
+                isListening = false;
+            }
+            
+            fetch('/api/complete-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(order)
+            })
+            .then(response => response.json())
+            .then(data => {
+                respond(`Perfect! Your ${order.size} ${order.drinkType} with ${order.milk} is ready for ${order.name}!`);
+                addMessage('System', `✅ Order saved: ${data.fileName}`);
+                
+                // Reset for next order
+                setTimeout(() => {
+                    order = { drinkType: "", size: "", milk: "", extras: [], name: "" };
+                    updateDisplay();
+                    resetCup();
+                    respond("Ready for the next order! What can I get you?");
+                }, 4000);
+            });
+        }
+
+        function resetCup() {
+            const coffeeFill = document.getElementById('coffeeFill');
+            const whippedCream = document.getElementById('whippedCream');
+            coffeeFill.className = 'coffee-fill';
+            whippedCream.style.display = 'none';
+        }
+
+        function respond(message) {
+            setTimeout(() => {
+                addMessage('Barista', message);
+                speak(message);
+            }, 1000);
+        }
+
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.9;
+            speechSynthesis.speak(utterance);
+        }
+
+        function addMessage(sender, message) {
+            const chat = document.getElementById('chat');
+            const p = document.createElement('p');
+            p.innerHTML = `<strong>${sender}:</strong> ${message}`;
+            chat.appendChild(p);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function updateDisplay() {
+            document.getElementById('drink').textContent = order.drinkType || '-';
+            document.getElementById('size').textContent = order.size || '-';
+            document.getElementById('milk').textContent = order.milk || '-';
+            document.getElementById('extras').textContent = order.extras.join(', ') || '-';
+            document.getElementById('name').textContent = order.name || '-';
+        }
+    </script>
+</body>
+</html>

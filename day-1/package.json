@@ -1,0 +1,13 @@
+{
+  "name": "murf-voice-agent-day1",
+  "version": "1.0.0",
+  "description": "Day 1 - Basic Voice Agent for Murf AI Challenge",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
